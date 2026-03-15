@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoltMomentum Indicator</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+:root { --green:#00ff88; --red:#ff2850; --gold:#ffd700; --dark:#030608; }
+body {
+  background:var(--dark); font-family:'IBM Plex Mono',monospace;
+  overflow:hidden; width:100vw; height:100vh;
+  display:flex; align-items:center; justify-content:center;
+}
+canvas#bg { position:fixed; inset:0; z-index:0; }
+.scanline { position:fixed; left:0; right:0; height:2px; background:rgba(0,255,136,0.05); z-index:50; animation:scan 5s linear infinite; pointer-events:none; }
+@keyframes scan { from{top:-2px} to{top:100vh} }
+.progress-bar { position:fixed; bottom:0; left:0; height:3px; background:linear-gradient(90deg,var(--green),var(--gold),var(--red)); z-index:100; width:0%; transition:width 0.15s linear; }
+.scene { position:relative; z-index:10; width:860px; height:560px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.screen { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:opacity 0.7s ease; }
+.screen.active { opacity:1; pointer-events:all; }
+
+/* S1 - COLD OPEN */
+#s1 { background:radial-gradient(ellipse at center, rgba(0,255,136,0.06) 0%, transparent 70%); }
+.cold-pre { font-size:10px; letter-spacing:10px; color:rgba(255,255,255,0.2); margin-bottom:20px; animation:fadeUp 0.8s ease 0.3s both; }
+.cold-title { font-family:'Bebas Neue',sans-serif; font-size:140px; line-height:0.82; text-align:center; animation:fadeUp 0.9s ease 0.5s both; }
+.cold-title .t1 { display:block; color:#fff; text-shadow:0 0 100px rgba(0,255,136,0.5); }
+.cold-title .t2 { display:block; color:transparent; -webkit-text-stroke:1.5px rgba(255,255,255,0.18); }
+.cold-title .t3 { display:block; font-size:40px; letter-spacing:16px; color:var(--green); margin-top:8px; text-shadow:0 0 40px rgba(0,255,136,0.6); }
+.cold-sub { font-size:11px; letter-spacing:6px; color:rgba(255,255,255,0.3); margin-top:20px; animation:fadeUp 0.8s ease 0.9s both; }
+.cold-line { width:0; height:1px; margin-top:20px; background:linear-gradient(90deg,transparent,var(--green),transparent); animation:expandW 1.2s ease 1.2s both; }
+@keyframes expandW { from{width:0} to{width:320px} }
+
+/* S2 - ENGINEERED DIFFERENT */
+#s2 { background:radial-gradient(ellipse at 30% 50%, rgba(0,255,136,0.04) 0%, transparent 60%); }
+.eng-label { font-size:9px; letter-spacing:8px; color:var(--green); opacity:0.5; margin-bottom:20px; }
+.eng-title { font-family:'Bebas Neue',sans-serif; font-size:72px; letter-spacing:3px; color:#fff; text-align:center; margin-bottom:40px; text-shadow:0 0 60px rgba(0,255,136,0.3); }
+.eng-title span { color:var(--green); }
+.eng-stats { display:flex; gap:2px; }
+.eng-stat {
+  flex:1; text-align:center; padding:28px 16px;
+  background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05);
+  opacity:0; transform:translateY(20px); transition:all 0.5s ease;
+}
+.eng-stat.show { opacity:1; transform:translateY(0); }
+.eng-stat-val { font-family:'Bebas Neue',sans-serif; font-size:52px; line-height:1; margin-bottom:8px; }
+.eng-stat-val.green { color:var(--green); text-shadow:0 0 30px rgba(0,255,136,0.4); }
+.eng-stat-val.gold  { color:var(--gold);  text-shadow:0 0 30px rgba(255,215,0,0.4); }
+.eng-stat-val.red   { color:var(--red);   text-shadow:0 0 30px rgba(255,40,80,0.4); }
+.eng-stat-key { font-size:8px; letter-spacing:3px; color:rgba(255,255,255,0.2); }
+
+/* S3 - LIVE CHART */
+.chart-header { display:flex; justify-content:space-between; align-items:center; width:720px; margin-bottom:10px; }
+.chart-sym { font-size:10px; letter-spacing:4px; color:rgba(255,255,255,0.25); }
+.chart-live { display:flex; align-items:center; gap:6px; font-size:9px; letter-spacing:3px; color:var(--green); opacity:0.7; }
+.live-dot { width:6px; height:6px; border-radius:50%; background:var(--green); animation:pulse 1.5s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+#chartCanvas { width:720px; height:240px; border:1px solid rgba(255,255,255,0.04); background:rgba(255,255,255,0.01); }
+
+/* S4 - TREND INTELLIGENCE */
+#s4 { background:radial-gradient(ellipse at center, rgba(255,215,0,0.04) 0%, transparent 70%); }
+.trend-label { font-size:9px; letter-spacing:8px; color:var(--gold); opacity:0.5; margin-bottom:20px; }
+.trend-title { font-family:'Bebas Neue',sans-serif; font-size:72px; letter-spacing:3px; color:#fff; margin-bottom:40px; text-align:center; text-shadow:0 0 60px rgba(255,215,0,0.2); }
+.trend-title span { color:var(--gold); }
+.trend-points { display:flex; flex-direction:column; gap:14px; width:560px; }
+.trend-point {
+  display:flex; align-items:center; gap:16px;
+  background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05);
+  padding:16px 20px; opacity:0; transform:translateX(-20px); transition:all 0.5s ease;
+}
+.trend-point.show { opacity:1; transform:translateX(0); }
+.trend-point-icon { font-size:20px; width:30px; text-align:center; }
+.trend-point-text { font-size:11px; color:rgba(255,255,255,0.4); letter-spacing:1px; line-height:1.5; }
+.trend-point-text strong { color:#fff; }
+
+/* S5 - BENEFITS */
+.ben-label { font-size:9px; letter-spacing:8px; color:rgba(255,255,255,0.2); margin-bottom:24px; }
+.ben-grid { display:grid; grid-template-columns:repeat(3,200px); gap:12px; }
+.ben-card {
+  background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05);
+  padding:22px 18px; opacity:0; transform:scale(0.9); transition:all 0.5s ease;
+}
+.ben-card.show { opacity:1; transform:scale(1); border-color:rgba(0,255,136,0.2); background:rgba(0,255,136,0.04); }
+.ben-icon { font-size:22px; margin-bottom:10px; }
+.ben-name { font-family:'Bebas Neue',sans-serif; font-size:14px; letter-spacing:3px; color:var(--green); margin-bottom:6px; }
+.ben-desc { font-size:10px; color:rgba(255,255,255,0.3); line-height:1.7; }
+
+/* S6 - INSTANT READING */
+#s6 { background:radial-gradient(ellipse at center, rgba(0,255,136,0.03) 0%, transparent 70%); }
+.read-label { font-size:9px; letter-spacing:8px; color:rgba(255,255,255,0.2); margin-bottom:20px; }
+.read-title { font-family:'Bebas Neue',sans-serif; font-size:72px; letter-spacing:3px; color:#fff; text-align:center; margin-bottom:36px; text-shadow:0 0 60px rgba(0,255,136,0.25); }
+.read-title span { color:var(--green); }
+.read-points { display:flex; flex-direction:column; gap:12px; width:560px; }
+.read-point {
+  display:flex; align-items:center; gap:16px;
+  padding:14px 20px; opacity:0; transform:translateX(20px); transition:all 0.5s ease;
+  border:1px solid rgba(255,255,255,0.04); background:rgba(255,255,255,0.01);
+}
+.read-point.show { opacity:1; transform:translateX(0); }
+.read-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+.read-text { font-size:11px; color:rgba(255,255,255,0.35); letter-spacing:1px; }
+.read-text strong { color:#fff; }
+
+/* S7 - CLOSE */
+#s7 { background:radial-gradient(ellipse at center, rgba(0,255,136,0.05) 0%, transparent 70%); }
+.close-pre { font-size:9px; letter-spacing:8px; color:rgba(255,255,255,0.15); margin-bottom:20px; }
+.close-big { font-family:'Bebas Neue',sans-serif; font-size:96px; line-height:0.85; text-align:center; color:#fff; margin-bottom:16px; text-shadow:0 0 100px rgba(0,255,136,0.25); }
+.close-big span { color:var(--green); }
+.close-tags { display:flex; gap:10px; margin-bottom:20px; }
+.close-tag { padding:10px 20px; font-size:9px; letter-spacing:4px; border-radius:2px; opacity:0; transform:translateY(10px); transition:all 0.4s ease; }
+.close-tag.show { opacity:1; transform:translateY(0); }
+.close-tag.green { border:1px solid rgba(0,255,136,0.2); color:var(--green); background:rgba(0,255,136,0.04); }
+.close-tag.gold  { border:1px solid rgba(255,215,0,0.2);  color:var(--gold);  background:rgba(255,215,0,0.04); }
+.close-tag.red   { border:1px solid rgba(255,40,80,0.2);  color:var(--red);   background:rgba(255,40,80,0.04); }
+.close-divider { width:500px; height:1px; background:linear-gradient(90deg,transparent,var(--green),var(--gold),transparent); margin:16px 0; }
+.close-author { font-family:'Bebas Neue',sans-serif; font-size:26px; letter-spacing:8px; color:var(--gold); }
+.close-ver { font-size:9px; letter-spacing:4px; color:rgba(255,255,255,0.15); margin-top:6px; }
+
+@keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="scanline"></div>
+<div class="progress-bar" id="progress"></div>
+<div class="scene">
+
+  <!-- S1: COLD OPEN -->
+  <div class="screen" id="s1">
+    <div class="cold-pre">◈ NEXT GENERATION OSCILLATOR — MT5 ◈</div>
+    <div class="cold-title">
+      <span class="t1">VOLT</span>
+      <span class="t2">MOMENTUM</span>
+      <span class="t3">OSCILLATOR</span>
+    </div>
+    <div class="cold-sub">WHERE VOLATILITY MEETS MOMENTUM</div>
+    <div class="cold-line"></div>
+  </div>
+
+  <!-- S2: ENGINEERED DIFFERENT -->
+  <div class="screen" id="s2">
+    <div class="eng-label">◈ ENGINEERED DIFFERENT ◈</div>
+    <div class="eng-title">NOT JUST <span>ANOTHER</span> INDICATOR</div>
+    <div class="eng-stats">
+      <div class="eng-stat" id="es1"><div class="eng-stat-val green">2×</div><div class="eng-stat-key">ENGINES COMBINED</div></div>
+      <div class="eng-stat" id="es2"><div class="eng-stat-val gold">BB</div><div class="eng-stat-key">DYNAMIC BANDS</div></div>
+      <div class="eng-stat" id="es3"><div class="eng-stat-val red">ADX</div><div class="eng-stat-key">TREND FILTER</div></div>
+      <div class="eng-stat" id="es4"><div class="eng-stat-val green">0</div><div class="eng-stat-key">NATURAL EXIT LEVEL</div></div>
+    </div>
+  </div>
+
+  <!-- S3: LIVE CHART -->
+  <div class="screen" id="s3">
+    <div class="chart-header">
+      <div class="chart-sym">XAUUSD M15 — LIVE SIMULATION</div>
+      <div class="chart-live"><div class="live-dot"></div>RUNNING</div>
+    </div>
+    <canvas id="chartCanvas" width="720" height="240"></canvas>
+  </div>
+
+  <!-- S4: TREND INTELLIGENCE -->
+  <div class="screen" id="s4">
+    <div class="trend-label">◈ TREND-FOLLOWING INTELLIGENCE ◈</div>
+    <div class="trend-title">TRADE WITH <span>THE TREND</span></div>
+    <div class="trend-points">
+      <div class="trend-point" id="tp1"><div class="trend-point-icon">📈</div><div class="trend-point-text"><strong>Maximum performance</strong> in directional trending markets</div></div>
+      <div class="trend-point" id="tp2"><div class="trend-point-icon">🎯</div><div class="trend-point-text"><strong>Built-in intelligence</strong> confirms trend strength before every signal</div></div>
+      <div class="trend-point" id="tp3"><div class="trend-point-icon">💡</div><div class="trend-point-text"><strong>Works with the market</strong> — never against it</div></div>
+    </div>
+  </div>
+
+  <!-- S5: BENEFITS -->
+  <div class="screen" id="s5">
+    <div class="ben-label">◈ WHY VOLTMOMENTUM ◈</div>
+    <div class="ben-grid">
+      <div class="ben-card" id="b1"><div class="ben-icon">⚡</div><div class="ben-name">HIGH ENERGY</div><div class="ben-desc">Only reacts to moves with real power behind them. No noise.</div></div>
+      <div class="ben-card" id="b2"><div class="ben-icon">🎯</div><div class="ben-name">PRECISION</div><div class="ben-desc">Entry and exit levels defined by market structure itself.</div></div>
+      <div class="ben-card" id="b3"><div class="ben-icon">📊</div><div class="ben-name">VISUAL CLARITY</div><div class="ben-desc">Read the market at a glance. No complex interpretation needed.</div></div>
+      <div class="ben-card" id="b4"><div class="ben-icon">🔒</div><div class="ben-name">PROTECTED</div><div class="ben-desc">Account-bound license. Password protected. Exclusively yours.</div></div>
+      <div class="ben-card" id="b5"><div class="ben-icon">🏆</div><div class="ben-name">ORIGINAL</div><div class="ben-desc">Unique proprietary algorithm. Not available anywhere else.</div></div>
+    </div>
+  </div>
+
+  <!-- S6: INSTANT MARKET READING -->
+  <div class="screen" id="s6">
+    <div class="read-label">◈ INSTANT MARKET READING ◈</div>
+    <div class="read-title">THE MARKET<br><span>SPEAKS</span></div>
+    <div class="read-points">
+      <div class="read-point" id="rp1"><div class="read-dot" style="background:#00ff88;box-shadow:0 0 10px rgba(0,255,136,0.6)"></div><div class="read-text"><strong>Bullish momentum</strong> confirmed with energy. Opportunity identified.</div></div>
+      <div class="read-point" id="rp2"><div class="read-dot" style="background:#ff2850;box-shadow:0 0 10px rgba(255,40,80,0.6)"></div><div class="read-text"><strong>Bearish momentum</strong> confirmed with energy. Opportunity identified.</div></div>
+      <div class="read-point" id="rp3"><div class="read-dot" style="background:#ffd700;box-shadow:0 0 10px rgba(255,215,0,0.6)"></div><div class="read-text"><strong>Direction change</strong> in progress. Momentum shifting.</div></div>
+    </div>
+  </div>
+
+  <!-- S7: CLOSE -->
+  <div class="screen" id="s7">
+    <div class="close-pre">◈ MT5 EXCLUSIVE OSCILLATOR ◈</div>
+    <div class="close-big">READ THE<br><span>MARKET</span></div>
+    <div class="close-tags">
+      <div class="close-tag green" id="ct1">◈ TREND-FOLLOWING</div>
+      <div class="close-tag gold"  id="ct2">◈ HIGH ENERGY ONLY</div>
+      <div class="close-tag red"   id="ct3">◈ ACCOUNT LOCKED</div>
+    </div>
+    <div class="close-divider"></div>
+    <div class="close-author">BORIS A. SANCHEZ</div>
+    <div class="close-ver">VOLTMOMENTUM OSCILLATOR v2.00 — ALL RIGHTS RESERVED</div>
+  </div>
+
+</div>
+<script>
+const bgC=document.getElementById('bg');const bgX=bgC.getContext('2d');
+bgC.width=window.innerWidth;bgC.height=window.innerHeight;
+bgX.strokeStyle='rgba(0,255,136,0.025)';bgX.lineWidth=1;
+for(let x=0;x<bgC.width;x+=40){bgX.beginPath();bgX.moveTo(x,0);bgX.lineTo(x,bgC.height);bgX.stroke();}
+for(let y=0;y<bgC.height;y+=40){bgX.beginPath();bgX.moveTo(0,y);bgX.lineTo(bgC.width,y);bgX.stroke();}
+
+const cc=document.getElementById('chartCanvas');const cx=cc.getContext('2d');
+let chartData=[],chartRunning=false,chartT=0;
+function genData(n){const d=[];let v=0;for(let i=0;i<n;i++){v+=(Math.random()-0.49)*0.22;v*=0.93;if(Math.random()<0.04)v+=(Math.random()>0.5?1:-1)*(0.5+Math.random()*0.5);d.push(v);}return d;}
+function calcBB(data,per,dev){const up=[],lo=[];for(let i=0;i<data.length;i++){if(i<per){up.push(null);lo.push(null);continue;}let s=0;for(let j=0;j<per;j++)s+=data[i-j];const sma=s/per;let vr=0;for(let j=0;j<per;j++)vr+=Math.pow(data[i-j]-sma,2);const std=Math.sqrt(vr/per);up.push(sma+dev*std);lo.push(sma-dev*std);}return{up,lo};}
+function drawChart(){
+  if(!chartRunning)return;
+  const w=720,h=240;cx.clearRect(0,0,w,h);chartT+=0.02;
+  if(Math.floor(chartT*8)%2===0){chartData.shift();let last=chartData[chartData.length-1];let next=last+(Math.random()-0.49)*0.2;next*=0.93;if(Math.random()<0.03)next+=(Math.random()>0.5?1:-1)*(0.5+Math.random()*0.4);chartData.push(next);}
+  const N=chartData.length;const bb=calcBB(chartData,14,2);
+  const maxV=Math.max(...chartData.map(Math.abs),1.2)*1.3;
+  const toY=v=>h/2-(v/maxV)*(h/2-12);const toX=i=>(i/(N-1))*w;
+  cx.beginPath();cx.moveTo(0,h/2);cx.lineTo(w,h/2);cx.strokeStyle='rgba(255,255,255,0.07)';cx.setLineDash([4,8]);cx.lineWidth=1;cx.stroke();cx.setLineDash([]);
+  cx.beginPath();let sf=false;for(let i=0;i<N;i++){if(bb.up[i]===null)continue;if(!sf){cx.moveTo(toX(i),toY(bb.up[i]));sf=true;}else cx.lineTo(toX(i),toY(bb.up[i]));}for(let i=N-1;i>=0;i--){if(bb.lo[i]===null)continue;cx.lineTo(toX(i),toY(bb.lo[i]));}cx.closePath();cx.fillStyle='rgba(0,255,136,0.03)';cx.fill();
+  ['up','lo'].forEach(k=>{cx.beginPath();let s2=false;for(let i=0;i<N;i++){if(bb[k][i]===null)continue;if(!s2){cx.moveTo(toX(i),toY(bb[k][i]));s2=true;}else cx.lineTo(toX(i),toY(bb[k][i]));}cx.strokeStyle='rgba(255,255,255,0.12)';cx.setLineDash([3,6]);cx.lineWidth=1;cx.stroke();cx.setLineDash([]);});
+  for(let i=1;i<N;i++){const v0=chartData[i-1],v1=chartData[i];const cross=(v0>=0&&v1<0)||(v0<0&&v1>=0);const col=cross?'#ffd700':v1>=0?'#00ff88':'#ff2850';cx.beginPath();cx.moveTo(toX(i-1),toY(v0));cx.lineTo(toX(i),toY(v1));cx.strokeStyle=col;cx.lineWidth=2.5;cx.stroke();}
+  for(let i=1;i<N;i++){if(bb.up[i]===null)continue;if(chartData[i-1]<=bb.up[i-1]&&chartData[i]>bb.up[i]){cx.beginPath();cx.arc(toX(i),toY(chartData[i]),5,0,Math.PI*2);cx.fillStyle='#00ff88';cx.shadowColor='#00ff88';cx.shadowBlur=14;cx.fill();cx.shadowBlur=0;}if(chartData[i-1]>=bb.lo[i-1]&&chartData[i]<bb.lo[i]){cx.beginPath();cx.arc(toX(i),toY(chartData[i]),5,0,Math.PI*2);cx.fillStyle='#ff2850';cx.shadowColor='#ff2850';cx.shadowBlur=14;cx.fill();cx.shadowBlur=0;}}
+  requestAnimationFrame(drawChart);
+}
+
+function setProgress(p){document.getElementById('progress').style.width=p+'%';}
+function showScreen(id){document.getElementById(id).classList.add('active');}
+function hideScreen(id){document.getElementById(id).classList.remove('active');}
+function delay(ms){return new Promise(r=>setTimeout(r,ms));}
+
+async function run(){
+  await delay(400);
+
+  // S1 COLD OPEN
+  showScreen('s1');setProgress(5);
+  await delay(5000);
+  hideScreen('s1');await delay(700);setProgress(14);
+
+  // S2 ENGINEERED DIFFERENT
+  showScreen('s2');setProgress(16);
+  ['es1','es2','es3','es4'].forEach((id,i)=>setTimeout(()=>document.getElementById(id).classList.add('show'),i*350));
+  await delay(5000);
+  hideScreen('s2');await delay(700);setProgress(28);
+
+  // S3 CHART
+  showScreen('s3');setProgress(30);
+  chartData=genData(60);chartRunning=true;drawChart();
+  await delay(5000);
+  chartRunning=false;
+  hideScreen('s3');await delay(700);setProgress(43);
+
+  // S4 TREND
+  showScreen('s4');setProgress(45);
+  ['tp1','tp2','tp3'].forEach((id,i)=>setTimeout(()=>document.getElementById(id).classList.add('show'),i*500));
+  await delay(5000);
+  hideScreen('s4');await delay(700);setProgress(57);
+
+  // S5 BENEFITS
+  showScreen('s5');setProgress(59);
+  ['b1','b2','b3','b4','b5'].forEach((id,i)=>setTimeout(()=>document.getElementById(id).classList.add('show'),i*280));
+  await delay(5000);
+  hideScreen('s5');await delay(700);setProgress(72);
+
+  // S6 MARKET READING
+  showScreen('s6');setProgress(74);
+  ['rp1','rp2','rp3'].forEach((id,i)=>setTimeout(()=>document.getElementById(id).classList.add('show'),i*500));
+  await delay(5000);
+  hideScreen('s6');await delay(700);setProgress(88);
+
+  // S7 CLOSE
+  showScreen('s7');setProgress(100);
+  ['ct1','ct2','ct3'].forEach((id,i)=>setTimeout(()=>document.getElementById(id).classList.add('show'),i*300));
+  await delay(6000);
+
+  // RESET
+  hideScreen('s7');await delay(1000);
+  document.getElementById('progress').style.transition='none';
+  setProgress(0);await delay(100);
+  document.getElementById('progress').style.transition='width 0.15s linear';
+  ['es1','es2','es3','es4'].forEach(id=>document.getElementById(id).classList.remove('show'));
+  ['tp1','tp2','tp3'].forEach(id=>document.getElementById(id).classList.remove('show'));
+  ['b1','b2','b3','b4','b5'].forEach(id=>document.getElementById(id).classList.remove('show'));
+  ['rp1','rp2','rp3'].forEach(id=>document.getElementById(id).classList.remove('show'));
+  ['ct1','ct2','ct3'].forEach(id=>document.getElementById(id).classList.remove('show'));
+  run();
+}
+run();
+</script>
+</body>
+</html>
